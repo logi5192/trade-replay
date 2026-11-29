@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>매매 복기 게임</title>
-<meta name="theme-color" content="#111419">
+<title>Welcome to USA</title>
+<meta name="theme-color" content="#0f1f4b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -83,15 +83,48 @@ ul.log .t{color:var(--mute);width:5.2em}
   .orow{grid-template-columns:repeat(3,minmax(0,1fr))}.orow .lb{grid-column:1/-1}.orow input{grid-column:span 2}
   .sgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#play{flex:1}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* 한 화면 배치: 수익률 → 차트 → 재생 → 주문이 스크롤 없이 보이게 */
+.wrap{padding-top:8px}
+.game{display:flex;flex-direction:column;height:calc(100dvh - 8px);min-height:520px}
+.game .top{flex:none}.game .stats{flex:none;margin:6px 0}
+.game>.card{flex:1;display:flex;flex-direction:column;min-height:0}
+.game .fig{flex:1;height:auto;min-height:170px}
+.game .ctrl,.game .order{flex:none}
+.ctrl{flex-wrap:wrap;padding:6px 8px;gap:6px}
+#px{white-space:normal!important;overflow:visible!important}
+.ctrl::-webkit-scrollbar{display:none}
+.ctrl .seg{flex-wrap:wrap;flex:0 1 auto}.ctrl>button{flex:none}
+.ctrl button{min-height:40px;padding:0 9px;font-size:14px}
+.order{gap:6px;padding:6px 8px}
+.orow{grid-template-columns:2.8em repeat(3,minmax(0,1fr)) minmax(0,1.25fr) minmax(0,1fr);gap:5px}
+.orow button,.orow input{min-height:42px;font-size:15px;padding:0 4px}
+.slrow{flex-wrap:nowrap;gap:5px;overflow-x:auto}.slrow .lb{width:2.8em;flex:none}.slrow .seg{flex:none;flex-wrap:nowrap}
+.slrow button,.slrow input{min-height:38px;font-size:14px}.slrow input{width:5.5em;flex:none}
+#slinfo{white-space:nowrap}
+#tginfo{font-size:13px;min-height:0}#tginfo:empty{display:none}
+@media(max-width:600px){
+  .wrap{padding-left:8px;padding-right:8px}
+  .top{flex-wrap:nowrap;align-items:flex-end}h1{font-size:17px}.sub{font-size:12px}
+  .big{font-size:clamp(24px,8vw,32px)}
+  .stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .stats div{padding:4px 6px}.stats span{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .stats b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+  .orow{grid-template-columns:2.4em repeat(3,minmax(0,1fr)) minmax(0,1.3fr) minmax(0,1fr)!important}
+  .orow .lb{grid-column:auto!important;font-size:14px}.orow input{grid-column:auto!important}
+  .orow button,.orow input{font-size:14px}
+  #play{flex:none!important;min-width:76px}
+}
+@media(max-height:620px){.game{min-height:460px}.stats{display:none}}
 </style></head><body>
 <div id="gate"><form id="gf">
-  <h1>매매 복기 게임</h1>
+  <h1>Welcome to USA</h1>
   <p class="sub" style="margin:0">처음 한 번 비밀번호를 넣어 주세요. 매매일지 데이터는 이 비밀번호로 잠겨 있어요.</p>
   <input type="password" id="gpw" autocomplete="current-password" aria-label="비밀번호" placeholder="비밀번호">
   <label class="chk"><input type="checkbox" id="grem" checked> 이 기기에서 기억하기</label>
   <button class="dark" id="gbtn">열기</button><p class="err" id="gerr"></p>
 </form></div>
 <div class="wrap">
+ <div class="game">
   <div class="top">
     <div><h1 id="ttl">???</h1><div class="sub" id="dt"></div></div>
     <div><div class="sub" style="text-align:right" id="eqk">총자산</div><div class="big num" id="eqp">0.00%</div></div>
@@ -100,7 +133,7 @@ ul.log .t{color:var(--mute);width:5.2em}
     <div><span>평가금액</span><b class="num" id="eq">-</b></div>
     <div><span>현금</span><b class="num" id="cash">-</b></div>
     <div><span>보유 / 평단</span><b class="num" id="pos">0주</b></div>
-    <div><span>현재가 · 시각(한국)</span><b class="num" id="px">-</b></div>
+    <div><span>현재가 · 시각</span><b class="num" id="px">-</b></div>
   </div>
 
   <div class="card">
@@ -121,9 +154,10 @@ ul.log .t{color:var(--mute);width:5.2em}
       <div class="slrow"><span class="lb">손절</span>
         <div class="seg" id="slseg"><button data-v="">없음</button><button data-v="-4">−4%</button><button data-v="-8">−8%</button></div>
         <input type="number" id="slc" step="0.5" placeholder="직접 %" aria-label="손절 기준 직접 입력(%)"><span class="sub" id="slinfo"></span></div>
-      <div class="sub" id="tginfo" style="font-size:14px"></div>
+      <div class="sub" id="tginfo"></div>
     </div>
   </div>
+ </div>
 
   <div class="card" id="result"></div>
 
@@ -176,7 +210,7 @@ function kst(d,s,sec){const v=s+etOff(d)*3600,day=Math.floor(v/86400),r=v-day*86
 const hideT=()=>cfg.blind&&G&&!G.ended;
 const el2=s=>{const v=Math.max(0,Math.floor(s-G.startS));return'+'+String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')};
 const tLong=s=>hideT()?'경과 '+el2(s):kst(G.tr.d,s).hms;
-const tShort=s=>hideT()?'+'+Math.round((s-G.startS)/60)+'분':kst(G.tr.d,s).hm;
+const tShort=s=>{if(!hideT())return kst(G.tr.d,s).hm;const m=Math.round((s-G.startS)/60);return(m>0?'+':m<0?'−':'')+Math.abs(m)+'분'};
 const cls=n=>n>0?'up':n<0?'dn':'';
 const store={get(k,d){try{const v=localStorage.getItem('rpg.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('rpg.'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('rpg.'+k)}catch(e){}}};
 const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
@@ -388,8 +422,9 @@ function drawChart(){
   const[x,W,H]=setupCanvas(cv);if(!W||!G)return;
   const mute=col('--mute'),line=col('--line'),up=col('--up'),dn=col('--dn');
   const narrow=W<520,padR=narrow?58:70,padB=22,volH=H*.16,top=26,pH=H-padB-volH-top-6;
-  const show=G.ended?G.revealTo:G.clock;let x0=Math.floor(G.startS/((cfg.tf||5)*60))*(cfg.tf||5)*60,x1=Math.max(G.ended?G.revealTo:xEnd(),x0+600);
-  if(G.day&&!G.ended){const win=(cfg.tf||5)===1?5400:14400;x1=Math.min(G.dataEnd,Math.max(x0+win,G.clock+win*.08));x0=Math.max(x0,x1-win)}
+  const show=G.ended?G.revealTo:G.clock,TF=(cfg.tf||5)*60,pre=TF===60?3600:7200;
+  let x0=Math.floor(Math.max(G.B[0].t,G.startS-pre)/TF)*TF,x1=Math.max(G.ended?G.revealTo:xEnd(),x0+600);
+  if(!G.ended){const win=TF===60?5400:14400;x1=Math.min(G.dataEnd,G.clock+win*.08);x0=Math.max(x0,Math.floor((x1-win)/TF)*TF)}
   const tf=cfg.tf||5,X=s=>4+(s-x0)/(x1-x0)*(W-padR-8),bw=tf*60/(x1-x0)*(W-padR-8);
   const v1=[];for(const b of G.B){if(b.t<14400)continue;if(b.t>show)break;v1.push(partial(b,(show-b.t)/60))}
   const full=agg(v1,tf),i0=full.findIndex(b=>b.t>=x0);if(i0<0)return;
@@ -404,6 +439,7 @@ function drawChart(){
   const F=w=>`${w||''} ${narrow?11:12}px "IBM Plex Sans KR",system-ui`;x.font=F();x.textBaseline='middle';
   for(let k=0;k<=4;k++){const p=lo+(hi-lo)*k/4,y=Y(p);x.strokeStyle=line;x.lineWidth=1;x.beginPath();x.moveTo(0,y);x.lineTo(W-padR,y);x.stroke();
     x.fillStyle=mute;x.textAlign='left';x.fillText(cfg.pctm?pct((p/G.base-1)*100,1):p.toFixed(dec(p)),W-padR+5,y)}
+  if(G.startS>x0){const xs=X(G.startS);x.strokeStyle=mute;x.globalAlpha=.5;x.setLineDash([2,4]);x.beginPath();x.moveTo(xs,top);x.lineTo(xs,H-padB);x.stroke();x.setLineDash([]);x.globalAlpha=1;x.fillStyle=mute;x.textAlign='center';x.fillText('시작',xs,H-padB-6)}
   const vmax=Math.max(...vis.map(b=>b.v),...VM.flatMap(m=>m.p.filter(v=>v!=null)),1),vb=H-padB,cw=Math.max(1,Math.min(bw*.7,14));
   for(const b of vis){const c=b.c>=b.o?up:dn,xx=X(b.t+tf*30);
     x.globalAlpha=.35;x.fillStyle=c;const vh=b.v/vmax*volH;x.fillRect(xx-cw/2,vb-vh,cw,vh);x.globalAlpha=1;
