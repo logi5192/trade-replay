@@ -69,6 +69,13 @@ ul.log .t{color:var(--mute);width:5.2em}
 .rgrid b{display:block;font-size:17px}
 .rgrid span{color:var(--mute)}
 .say{margin:14px 0 0;font-size:15px;padding:10px 12px;background:var(--chip);border-radius:8px}
+.warn{margin:14px 0 0;font-size:15px;padding:12px 14px;border-radius:8px;background:light-dark(#fdecee,#3a1519);border:1px solid var(--up)}
+.warn b{color:var(--up)}.okbox{margin:14px 0 0;font-size:15px;padding:12px 14px;border-radius:8px;background:light-dark(#eaf1fd,#14213a);border:1px solid var(--dn)}
+.tip{position:absolute;right:66px;top:30px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;line-height:1.5;display:none;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2}
+.tip b{font-weight:600}
+table.g{width:100%;border-collapse:collapse;font-size:14px}table.g th,table.g td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.g th:first-child,table.g td:first-child{text-align:left}table.g th{color:var(--mute);font-weight:600;font-size:12.5px}
+li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-weight:600}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .set{padding:12px}
 .set label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
@@ -101,7 +108,7 @@ ul.log .t{color:var(--mute);width:5.2em}
 .slrow{flex-wrap:nowrap;gap:5px;overflow-x:auto}.slrow .lb{width:2.8em;flex:none}.slrow .seg{flex:none;flex-wrap:nowrap}
 .slrow button,.slrow input{min-height:38px;font-size:14px}.slrow input{width:5.5em;flex:none}
 #slinfo{white-space:nowrap}
-#tginfo{font-size:13px;min-height:0}#tginfo:empty{display:none}
+#tginfo{font-size:13px;min-height:0}#tginfo:empty{display:none}#tginfo.up{font-weight:600}
 @media(max-width:600px){
   .wrap{padding-left:8px;padding-right:8px}
   .top{flex-wrap:nowrap;align-items:flex-end}h1{font-size:17px}.sub{font-size:12px}
@@ -127,7 +134,7 @@ ul.log .t{color:var(--mute);width:5.2em}
  <div class="game">
   <div class="top">
     <div><h1 id="ttl">???</h1><div class="sub" id="dt"></div></div>
-    <div><div class="sub" style="text-align:right" id="eqk">총자산</div><div class="big num" id="eqp">0.00%</div></div>
+    <div><div class="sub" style="text-align:right" id="eqk">총자산</div><div class="big num" id="eqp">0.00%</div><div class="sub num" id="eqa" style="text-align:right"></div></div>
   </div>
   <div class="stats">
     <div><span>평가금액</span><b class="num" id="eq">-</b></div>
@@ -137,7 +144,7 @@ ul.log .t{color:var(--mute);width:5.2em}
   </div>
 
   <div class="card">
-    <div class="fig"><canvas id="cv" aria-label="1분봉 차트"></canvas><div class="toast" id="toast"></div></div>
+    <div class="fig"><canvas id="cv" aria-label="차트 (봉을 누르면 고가·저가 표시)"></canvas><div class="tip" id="tip"></div><div class="toast" id="toast"></div></div>
     <div class="ctrl">
       <button id="play" class="dark">▶ 재생</button>
       <div class="seg" id="spd" role="group" aria-label="재생 속도"></div>
@@ -166,6 +173,9 @@ ul.log .t{color:var(--mute);width:5.2em}
 
   <h2>체결 기록</h2>
   <div class="card"><ul class="log" id="log"></ul></div>
+
+  <h2>손실 회복 가이드</h2>
+  <div class="card" style="padding:12px"><p class="sub" style="margin:0 0 8px">떨어질수록 본전까지 필요한 상승폭이 빠르게 커져요. 오른쪽 두 칸은 내 실제 거래에서 첫 매수가 대비 그만큼 빠졌던 경우를 1분봉으로 따라가 본 결과예요.</p><div class="scroll" id="recg"></div></div>
 
   <h2>설정</h2>
   <div class="card set">
@@ -248,7 +258,7 @@ function barIdx(B,s){let lo=0,hi=B.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>
 function priceAt(B,s){const i=barIdx(B,s);if(i<0)return B[0].o;return partial(B[i],(s-B[i].t)/60).c}
 
 /* ---------- 한 판 ---------- */
-let G=null,playing=false,speed=10,lastTs=0;
+let G=null,playing=false,speed=10,lastTs=0,CG=null;
 const cv=$('#cv'),pc=$('#pc');
 
 function newRound(pick){
@@ -259,7 +269,7 @@ function newRound(pick){
     const day=cfg.mode==='day',pool=day?DAYS.filter(t=>AVAIL.has(t.k)):TR.filter(t=>AVAIL.has(t.k));
     let cand=pick?[pick]:pool.filter(t=>!played.includes(t.id));if(!cand.length){played=played.filter(x=>day?!x.startsWith('D:'):x.startsWith('D:'));cand=pool}
     tr=cand[Math.floor(Math.random()*cand.length)];
-    const mo=tr.d.slice(5,7);return(MC[mo]?Promise.resolve(MC[mo]):fetch('data/d/'+mo+'.json').then(r=>r.json()).then(j=>MC[mo]=j)).then(j=>startRound(tr,j[tr.k],startBal)).catch(()=>{toast('차트 데이터를 불러오지 못했어요.',col('--dn'))});
+    const mo=tr.d.slice(2,4)+tr.d.slice(5,7),m2=tr.d.slice(5,7);return(MC[mo]?Promise.resolve(MC[mo]):MC[m2]&&MC[m2][tr.k]?Promise.resolve(MC[m2]):fetch('data/d/'+mo+'.json').then(r=>r.json()).then(j=>MC[mo]=j)).then(j=>startRound(tr,j[tr.k],startBal)).catch(()=>{toast('차트 데이터를 불러오지 못했어요.',col('--dn'))});
   }
   startRound(tr,bars,startBal);
 }
@@ -268,10 +278,10 @@ function startRound(tr,bars,startBal){
   const day=!!tr.day,back=(5+Math.floor(Math.random()*56))*60;
   const startS=day?B[0].t:Math.max(B[0].t,Math.floor((b0-back)/60)*60);
   G={round:hist.length+1,tr,B,day,startS,clock:startS,deadline:day?B.at(-1).t+60:lastF+3600,dataEnd:B.at(-1).t+60,fx:cfg.fx,fee:cfg.fee/100,
-    startEq:startBal/cfg.fx,startBal,cash:startBal/cfg.fx,qty:0,cost:0,fees:0,peakInv:0,mine:[],sl:null,exitS:null,ended:false,series:[],base:priceAt(B,startS),tgt:cfg.tgt||0,locked:null};
+    startEq:startBal/cfg.fx,startBal,cash:startBal/cfg.fx,qty:0,cost:0,fees:0,peakInv:0,mine:[],sl:null,exitS:null,ended:false,series:[],base:priceAt(B,startS),tgt:cfg.tgt||0,locked:null,cycles:[],cyc:null,sel:null,warned:{}};
   G.deadline=Math.min(G.deadline,G.dataEnd);
   $('#result').classList.remove('on');$('#result').textContent='';
-  playing=false;updBtn();setSL(null);fillQty(true);header();render();
+  playing=false;updBtn();setSL(null);fillQty(true);header();render();setTimeout(recTable,50);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 const xEnd=()=>G.day?G.dataEnd:G.exitS!==null?Math.min(G.dataEnd,Math.max(G.exitS+3600,G.clock)):G.deadline;
@@ -295,16 +305,24 @@ function checkTgt(){if(!G||!G.tgt||G.locked!==null||G.ended)return;const r=(eqUs
 function maxBuy(p){return Math.floor(G.cash/(p*(1+G.fee))+1e-9)}
 function buy(q,why){
   if(G.ended||G.clock>=G.deadline&&G.exitS===null)return;if(G.locked!==null){toast('목표 수익을 달성해서 이번 판은 매수가 잠겼어요.',col('--mute'));return}const p=px();q=Math.min(Math.floor(q),maxBuy(p));if(q<1){toast('살 수 있는 수량이 없어요.',col('--mute'));return}
+  if(!G.qty)G.cyc={no:G.cycles.length+1,s:G.clock,buy:0,bq:0,fee:0,peak:0,real:0,stop:false};
   const amt=q*p,fee=amt*G.fee;G.cash-=amt+fee;G.fees+=fee;G.qty+=q;G.cost+=amt;G.peakInv=Math.max(G.peakInv,G.cost);G.exitS=null;
+  G.cyc.buy+=amt;G.cyc.bq+=q;G.cyc.fee+=fee;G.cyc.peak=Math.max(G.cyc.peak,G.cost);
   const t={s:G.clock,k:'B',q,p,why};G.mine.push(t);announce(t);afterOrder();
 }
 function sell(q,why,atPrice){
   if(G.ended||!G.qty)return;const p=atPrice??px();q=Math.min(Math.floor(q),G.qty);if(q<1)return;
   const avg=G.cost/G.qty,amt=q*p,fee=amt*G.fee;G.cash+=amt-fee;G.fees+=fee;G.cost-=avg*q;G.qty-=q;
   const t={s:G.clock,k:'S',q,p,why,pl:(p-avg)*q};G.mine.push(t);announce(t);
-  if(!G.qty){G.cost=0;G.exitS=G.clock;setSL(null)}
+  const c=G.cyc;if(c){c.real+=(p-avg)*q;c.fee+=fee;if(why==='손절')c.stop=true;if(G.sl!==null)c.sl=G.sl}
+  if(!G.qty){G.cost=0;G.exitS=G.clock;setSL(null);if(c){closeCycle(c,p);t.close=c}}
   afterOrder();
 }
+function closeCycle(c,p){c.e=G.clock;c.exitP=p;c.avg=c.buy/c.bq;c.pnl=c.real-c.fee;c.pct=c.peak?c.pnl/c.peak*100:0;
+  let lo=Infinity,loT=c.s,lo2=Infinity;for(let t=c.s;t<=c.e;t+=2){const v=priceAt(G.B,t);if(v<lo){lo=v;loT=t}}
+  for(const b of G.B){if(b.t<=c.e)continue;if(b.t>c.e+3600)break;if(b.l<lo2)lo2=b.l}
+  c.mae=(Math.min(lo,c.avg)/c.avg-1)*100;c.maeT=loT;c.after=isFinite(lo2)?(lo2/c.avg-1)*100:null;G.cycles.push(c);G.cyc=null;
+  toast(`${c.no}번째 매매 종료 ${pct(c.pct)} (${susd(c.pnl)})`,col(c.pnl>=0?'--up':'--dn'))}
 function afterOrder(){if(cfg.ap&&playing){playing=false;updBtn()}fillQty(true);render()}
 function fillQty(force){
   if(!G)return;const p=px();
@@ -372,6 +390,21 @@ function showResult(){
     cell(`${lab} 최고 (${tShort(hi.t)})`,showP(hi.h)+(cfg.pctm?'':` (${pct(u,1)})`),cls(u));
     cell(`${lab} 최저 (${tShort(lo.t)})`,showP(lo.l)+(cfg.pctm?'':` (${pct(dd,1)})`),cls(dd))}
   R.append(g);
+  if(G.cycles.length){let h='<table class="g"><thead><tr><th>매매</th><th>진입→청산</th><th>수익률</th><th>손익</th><th>보유 중 최저</th></tr></thead><tbody>';
+    for(const c of G.cycles)h+=`<tr><td>${c.no}번째${c.stop?' (손절)':''}</td><td>${tShort(c.s)}→${tShort(c.e)}</td><td class="${cls(c.pct)}">${pct(c.pct)}</td><td class="${cls(c.pnl)}">${susd(c.pnl)}</td><td class="${c.mae<=-8?'up':''}">${pct(c.mae,1)}</td></tr>`;
+    const w=el('div','scroll');w.style.marginTop='14px';w.innerHTML=h+'</tbody></table>';R.append(w);
+    const cap=el('p','sub','전량 매도할 때마다 1건으로 따로 계산해요. 수익률 = 손익(수수료 포함) ÷ 그 매매의 최대 투입금.');cap.style.margin='6px 0 0';R.append(cap)}
+  let anyWarn=false;
+  for(const c of G.cycles){const inv=c.peak,kept=inv+c.pnl;
+    if(c.stop){const b=el('div','okbox');b.append(el('b','',`${c.no}번째 · 손절이 원금을 지켰어요. `),
+        document.createTextNode(`${pct(c.pct)}에서 정리해 투자금 ${usd(inv)} 중 ${usd(kept)} (${(kept/inv*100).toFixed(1)}%)를 지켰어요.`+(c.after!=null&&c.after<c.mae?` 손절 뒤 60분 안에 평단 대비 ${pct(c.after,1)}까지 더 빠졌어요. 버텼다면 투자금이 ${usd(inv*(1+c.after/100))}까지 줄 수 있었어요.`:'')));R.append(b)}
+    else if(c.pnl<0||c.mae<=-4){anyWarn=true;const b=el('div','warn');
+      let t=`보유 중 최저 ${pct(c.mae,1)}까지 밀렸어요 (투자금 ${usd(inv)} → 최저 ${usd(inv*(1+c.mae/100))}).`;
+      if(c.mae<=-4&&c.pnl<0){const sv=-c.pnl-inv*.04;t+=sv>0?` −4% 손절을 걸었다면 손실을 약 ${usd(inv*.04)}로 막아 ${usd(sv)}를 더 지켰을 거예요.`:''}
+      if(c.pnl>=0)t+=' 결국 수익으로 끝났지만, 같은 하락에서 본전을 못 찾은 경우도 많아요. 운이 좋았던 판일 수 있어요.';
+      b.append(el('b','',`${c.no}번째 · 손절 없이 버텼어요. `),document.createTextNode(t));R.append(b)}}
+  if(anyWarn){const b=el('div','warn');b.append(el('b','','손절하지 않으면 손실에는 바닥이 없어요. '),document.createTextNode('−10%는 +11.1%, −20%는 +25%, −50%는 +100%가 올라야 본전이에요. 내 거래 기록에서 −10%부터는 본전으로 돌아오기보다 10%p 더 빠진 경우가 비슷하거나 더 많았어요(아래 손실 회복 가이드).'));R.append(b)}
+  recTable();
   let msg='';
   if(hi&&ls){const u=(hi.h/ls.p-1)*100,dd=(lo.l/ls.p-1)*100;
     msg=u>=3&&u>-dd?`판 뒤 최대 ${u.toFixed(1)}% 더 올랐어요. 일찍 판 쪽이에요. `:dd<=-3&&-dd>u?`판 뒤 최대 ${(-dd).toFixed(1)}% 더 빠졌어요. ${ls.why==='손절'?'손절이 손실을 막았어요. ':'잘 빠져나왔어요. '}`:'판 뒤 60분 동안 큰 움직임은 없었어요. '}
@@ -386,18 +419,44 @@ function showResult(){
 }
 const showPx=p=>cfg.pctm?pct((p/G.base-1)*100):'$'+p.toFixed(dec(p));
 
+/* ---------- 손실 회복 통계 (내 실제 거래 기준) ---------- */
+const LV=[4,6,8,10,15,20];let REC=null,RECn=-1;
+function getRec(){const n=Object.keys(MC).length;if(REC&&RECn===n)return REC;RECn=n;
+  const rows={};for(const l of LV)rows[l]={hit:0,r30:0,deep:0};let cnt=0;
+  for(const t of TR){let B=null;for(const m in MC){if(MC[m][t.k]){B=MC[m][t.k];break}}if(!B)continue;cnt++;
+    const s0=t.f[0][0],p0=t.f[0][3];let st=0;while(st<B.length&&B[st][0]+60<=s0)st++;
+    for(const l of LV){const thr=p0*(1-l/100),dp=p0*(1-(l+10)/100);let i=st;while(i<B.length&&B[i][3]>thr)i++;if(i>=B.length)continue;
+      const r=rows[l];r.hit++;const tm=B[i][0];
+      for(let j=i+1;j<B.length;j++){if(B[j][2]>=p0){if(B[j][0]<=tm+1800)r.r30++;break}if(B[j][3]<=dp){r.deep++;break}}}}
+  REC=cnt?{n:cnt,rows}:null;return REC}
+const need=l=>l/(100-l)*100;
+function recLine(dd){const L=[...LV].reverse().find(l=>dd<=-l);if(!L)return'';const R=getRec(),r=R&&R.rows[L];
+  return `−${L}% 넘게 하락 중 · 본전까지 +${need(L).toFixed(1)}% 필요`+(r&&r.hit?` · 내 기록: 30분 안 본전 ${Math.round(r.r30/r.hit*100)}%, 본전 전에 −${L+10}%까지 더 빠짐 ${Math.round(r.deep/r.hit*100)}%`:'')}
+function recTable(){const R=getRec(),el=$('#recg');if(!el)return;
+  let h='<table class="g"><thead><tr><th>하락</th><th>본전까지 필요</th><th>30분 안 본전 회복</th><th>본전 전에 10%p 더 하락</th></tr></thead><tbody>';
+  for(const l of LV){const r=R&&R.rows[l];h+=`<tr><td>−${l}%</td><td>+${need(l).toFixed(1)}%</td><td>${r&&r.hit?Math.round(r.r30/r.hit*100)+'%':'-'}</td><td class="${r&&r.hit&&r.deep/r.hit>=.4?'up':''}">${r&&r.hit?Math.round(r.deep/r.hit*100)+'%':'-'}</td></tr>`}
+  h+='</tbody></table>';el.innerHTML=h;
+  const n=document.createElement('p');n.className='sub';n.style.margin='8px 0 0';
+  n.textContent=R?`내 실제 거래 ${R.n}건 기준 (첫 매수가 대비, 당일 1분봉). −10%부터는 본전으로 돌아오기보다 10%p 더 빠지는 경우가 비슷하거나 더 많아요.`:'실제 거래 데이터가 들어오면 내 기록 기준 확률이 표시돼요.';el.append(n)}
+
 /* ---------- 화면 ---------- */
 function render(){
   if(!G)return;checkTgt();const p=px(),eq=eqUsd(p),ret=(eq/G.startEq-1)*100;
-  $('#eqk').textContent=`총자산 ${won(eq*G.fx)}`;
-  const e=$('#eqp');e.textContent=pct(ret);e.className='big num '+cls(ret);
+  const e=$('#eqp'),lc=G.cycles.at(-1);let big=0;
+  if(G.qty){big=(p/(G.cost/G.qty)-1)*100;$('#eqk').textContent=`${G.cyc?G.cyc.no:1}번째 매매 · 보유 수익률`}
+  else if(lc){big=lc.pct;$('#eqk').textContent=`${lc.no}번째 매매 결과 (전량 매도)`}
+  else $('#eqk').textContent='대기 중 · 매수하면 0%부터';
+  e.textContent=pct(big);e.className='big num '+cls(big);
+  const ea=$('#eqa');ea.textContent=`계좌 누적 ${pct(ret)} · 총자산 ${won(eq*G.fx)}`;ea.className='sub num '+cls(ret);
   $('#eq').textContent=usd(eq);
   $('#cash').textContent=usd(G.cash);
   $('#pos').textContent=G.qty?`${G.qty}주 / ${showP(G.cost/G.qty)}`:'0주';
   $('#px').textContent=showP(p)+' · '+tLong(G.clock);
   const open=!G.ended;
   for(const b of $('#brow').querySelectorAll('button'))b.disabled=!open||maxBuy(p)<1||G.locked!==null;
-  const ti=$('#tginfo');ti.textContent=!G.tgt?'':G.locked!==null?`매수 잠김: 목표 +${G.tgt}% 달성, 이번 판은 매도만 할 수 있어요`:`목표 수익 +${G.tgt}% (현재 ${pct(ret)})`;ti.className='sub '+(G.locked!==null?'up':'');
+  const dd=G.qty?(p/(G.cost/G.qty)-1)*100:0,wl=G.qty&&!G.ended?recLine(dd):'';
+  const ti=$('#tginfo');ti.textContent=wl||(!G.tgt?'':G.locked!==null?`매수 잠김: 목표 +${G.tgt}% 달성, 이번 판은 매도만 할 수 있어요`:`목표 수익 +${G.tgt}% (계좌 누적 ${pct(ret)})`);ti.className='sub '+(wl||G.locked!==null?'up':'');
+  if(wl&&G.cyc){const L=[...LV].reverse().find(l=>dd<=-l);const k=G.cyc.no+':'+L;if(L>=8&&!G.warned[k]){G.warned[k]=1;toast(`−${L}% 돌파 · 손절 기준을 확인하세요`,col('--up'))}}
   for(const b of $('#srow').querySelectorAll('button'))b.disabled=!open||!G.qty;
   $('#skip').textContent=G.day?(G.qty?'오늘 매매 종료 (보유분 정산)':'오늘 매매 종료'):G.exitS!==null&&!G.qty?'결과 바로 보기':'관망 → 결과 보기';
   $('#skip').disabled=!open||(!G.day&&G.qty>0);
@@ -409,7 +468,11 @@ function render(){
     const b=document.createElement('span');b.className=t.k==='B'?'up':'dn';b.style.fontWeight='600';b.textContent=t.k==='B'?'매수':(t.why||'매도');
     const c=document.createElement('span');c.className='num';c.textContent=`${t.q}주 @ ${showPx(t.p)}`;li.append(a,b,c);
     if(t.k==='S'){const d=document.createElement('span');d.className='num '+cls(t.pl);d.textContent=susd(t.pl)+' (수수료 전)';li.append(d)}
-    L.append(li)}
+    L.append(li);
+    if(t.close){const c=t.close,cl=document.createElement('li');cl.className='cyc';
+      const a1=document.createElement('span');a1.textContent=`${c.no}번째 매매 종료`;
+      const b1=document.createElement('span');b1.className='num '+cls(c.pnl);b1.textContent=`${pct(c.pct)} · ${susd(c.pnl)} (수수료 포함)`;
+      const c1=document.createElement('span');c1.className='num sub';c1.textContent=`보유 중 최저 ${pct(c.mae,1)}`;cl.append(a1,b1,c1);L.append(cl)}}
   drawChart();drawPnl();
 }
 
@@ -424,7 +487,7 @@ function drawChart(){
   const narrow=W<520,padR=narrow?58:70,padB=22,volH=H*.16,top=26,pH=H-padB-volH-top-6;
   const show=G.ended?G.revealTo:G.clock,TF=(cfg.tf||5)*60,pre=TF===60?3600:7200;
   let x0=Math.floor(Math.max(G.B[0].t,G.startS-pre)/TF)*TF,x1=Math.max(G.ended?G.revealTo:xEnd(),x0+600);
-  if(!G.ended){const win=TF===60?5400:14400;x1=Math.min(G.dataEnd,G.clock+win*.08);x0=Math.max(x0,Math.floor((x1-win)/TF)*TF)}
+  if(!G.ended){const n=Math.max(36,Math.min(120,Math.floor((W-padR-8)/9)));x1=(Math.floor(G.clock/TF)+3)*TF;x0=x1-n*TF}
   const tf=cfg.tf||5,X=s=>4+(s-x0)/(x1-x0)*(W-padR-8),bw=tf*60/(x1-x0)*(W-padR-8);
   const v1=[];for(const b of G.B){if(b.t<14400)continue;if(b.t>show)break;v1.push(partial(b,(show-b.t)/60))}
   const full=agg(v1,tf),i0=full.findIndex(b=>b.t>=x0);if(i0<0)return;
@@ -464,6 +527,12 @@ function drawChart(){
     x.strokeStyle=mute;tri(x,xx,buy?y+14:y-14,buy,false);x.fillStyle=mute;x.textAlign='center';x.fillText('실제',xx,buy?y+33:y-33)}}
   for(const t of G.mine){const b=at(t.s,t.p);if(!b)continue;const xx=X(t.s),buy=t.k==='B',y=buy?Y(b.l)+8:Y(b.h)-8;
     x.fillStyle=buy?up:dn;tri(x,xx,y,buy,true);x.font=F(600);x.textAlign='center';x.fillText(buy?'매수':(t.why==='손절'?'손절':'매도'),xx,buy?y+19:y-19);x.font=F()}
+  CG={x0,x1,W,padR,TF,ts:vis.map(b=>b.t)};const tip=$('#tip');
+  const sb=G.sel!=null?vis.find(b=>b.t===G.sel):null;
+  if(sb){const xx=X(sb.t+tf*30);x.fillStyle=col('--ink');x.globalAlpha=.08;x.fillRect(xx-Math.max(bw,8)/2,top,Math.max(bw,8),H-padB-top);x.globalAlpha=1;
+    const f=v=>showP(v),rg=(sb.h/sb.l-1)*100;
+    tip.innerHTML=`<b>${tShort(sb.t)}</b> ${tf}분봉<br>시가 ${f(sb.o)}<br><span class="up">고가 ${f(sb.h)}</span><br><span class="dn">저가 ${f(sb.l)}</span><br>종가 ${f(sb.c)}<br>고저폭 ${rg.toFixed(2)}%<br>거래량 ${Math.round(sb.v).toLocaleString()}`;tip.style.display='block'}
+  else tip.style.display='none';
   const cur=vis.at(-1),yc=Y(cur.c),cc=cur.c>=cur.o?up:dn;
   x.strokeStyle=cc;x.globalAlpha=.6;x.beginPath();x.moveTo(X(cur.t+tf*30),yc);x.lineTo(W-padR,yc);x.stroke();x.globalAlpha=1;
   x.fillStyle=cc;x.fillRect(W-padR+1,yc-9,padR-2,18);x.fillStyle='#fff';x.textAlign='left';x.fillText(cfg.pctm?pct((cur.c/G.base-1)*100,1):cur.c.toFixed(dec(cur.c)),W-padR+4,yc);
@@ -534,6 +603,10 @@ for(const b of $('#slseg').children)b.onclick=()=>setSL(b.dataset.v===''?null:+b
 $('#slc').addEventListener('change',e=>setSL(e.target.value===''?null:-Math.abs(+e.target.value)));
 document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key==='b'||e.key==='B')buy(maxBuy(px()));else if(e.key==='s'||e.key==='S')sell(G.qty)});
+cv.addEventListener('pointerdown',e=>{if(!G||!CG)return;const r=cv.getBoundingClientRect(),px_=e.clientX-r.left;
+  if(px_>CG.W-CG.padR){G.sel=null;render();return}
+  const t=CG.x0+(px_-4)/(CG.W-CG.padR-8)*(CG.x1-CG.x0);let k=null,bd=CG.TF*4;for(const v of CG.ts){const d=Math.abs(v+CG.TF/2-t);if(d<bd){bd=d;k=v}}
+  G.sel=k===null||G.sel===k?null:k;render()});
 const ro=new ResizeObserver(()=>render());ro.observe(cv);ro.observe(pc);
 const mo=new MutationObserver(()=>render());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
