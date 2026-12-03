@@ -92,7 +92,7 @@ li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-w
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 /* 한 화면 배치: 수익률 → 차트 → 재생 → 주문이 스크롤 없이 보이게 */
 .wrap{padding-top:8px}
-.game{display:flex;flex-direction:column;height:calc(100dvh - 8px);min-height:520px}
+.game{display:flex;flex-direction:column;min-height:max(520px,calc(100dvh - 8px))}
 .game .top{flex:none}.game .stats{flex:none;margin:6px 0}
 .game>.card{flex:1;display:flex;flex-direction:column;min-height:0}
 .game .fig{flex:1;height:auto;min-height:170px}
@@ -121,7 +121,18 @@ li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-w
   .orow button,.orow input{font-size:14px}
   #play{flex:none!important;min-width:76px}
 }
-@media(max-height:620px){.game{min-height:460px}.stats{display:none}}
+@media(max-height:620px){.game{min-height:max(460px,calc(100dvh - 8px))}.stats{display:none}}
+/* 실전 블라인드 */
+.game>.card.case{flex:none;display:block;margin:6px 0 0;padding:7px 10px;font-size:13px;line-height:1.45}
+.case[hidden]{display:none}
+.case .h{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}.case .h b{font-size:14px}
+.case .ft{color:var(--mute);display:flex;flex-wrap:wrap;gap:0 10px}.case .ft>span,.case .h>*,.case .pr>*{flex:none}.case .ft .fl{color:var(--up);font-weight:600}
+.pbar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:5px 0 2px;background:var(--chip)}.pbar i{display:block;height:100%}
+.case .pr{display:flex;flex-wrap:wrap;gap:0 10px}.case .pr .sub{font-size:12px}
+.brk{display:inline-block;color:#fff;background:var(--up);border-radius:6px;padding:1px 8px;font-weight:600}
+.ptab td.l{color:var(--mute)}
+@media(max-width:600px){.game>.card.case{font-size:12px;padding:5px 8px}.case .ft{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.case .ft::-webkit-scrollbar{display:none}
+  #spd button,#tfseg button{min-width:0;padding:0 7px}.ctrl #m1,.ctrl #m5{min-width:0;padding:0 8px}}
 </style></head><body>
 <div id="gate"><form id="gf">
   <h1>Welcome to USA</h1>
@@ -136,6 +147,7 @@ li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-w
     <div><h1 id="ttl">???</h1><div class="sub" id="dt"></div></div>
     <div><div class="sub" style="text-align:right" id="eqk">총자산</div><div class="big num" id="eqp">0.00%</div><div class="sub num" id="eqa" style="text-align:right"></div></div>
   </div>
+  <div class="card case" id="case" hidden></div>
   <div class="stats">
     <div><span>평가금액</span><b class="num" id="eq">-</b></div>
     <div><span>현금</span><b class="num" id="cash">-</b></div>
@@ -147,6 +159,7 @@ li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-w
     <div class="fig"><canvas id="cv" aria-label="차트 (봉을 누르면 고가·저가 표시)"></canvas><div class="tip" id="tip"></div><div class="toast" id="toast"></div></div>
     <div class="ctrl">
       <button id="play" class="dark">▶ 재생</button>
+      <button id="m1" hidden>+1분</button><button id="m5" hidden>+5분</button>
       <div class="seg" id="spd" role="group" aria-label="재생 속도"></div>
       <div class="seg" id="tfseg" role="group" aria-label="봉 단위"><button data-v="1">1분봉</button><button data-v="5">5분봉</button></div>
       <button id="skip">관망 → 결과 보기</button>
@@ -159,7 +172,7 @@ li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-w
         <button class="pc sell" data-r=".25">25%</button><button class="pc sell" data-r=".5">50%</button><button class="pc sell" data-r="1">100%</button>
         <input type="number" id="sq" min="1" step="1" inputmode="numeric" aria-label="매도 수량"><button class="sell" id="sgo">매도</button></div>
       <div class="slrow"><span class="lb">손절</span>
-        <div class="seg" id="slseg"><button data-v="">없음</button><button data-v="-4">−4%</button><button data-v="-8">−8%</button></div>
+        <div class="seg" id="slseg"><button data-v="">없음</button><button data-v="-4">−4%</button><button data-v="-7">−7%</button><button data-v="-8">−8%</button></div>
         <input type="number" id="slc" step="0.5" placeholder="직접 %" aria-label="손절 기준 직접 입력(%)"><span class="sub" id="slinfo"></span></div>
       <div class="sub" id="tginfo"></div>
     </div>
@@ -177,10 +190,21 @@ li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-w
   <h2>손실 회복 가이드</h2>
   <div class="card" style="padding:12px"><p class="sub" style="margin:0 0 8px">떨어질수록 본전까지 필요한 상승폭이 빠르게 커져요. 오른쪽 두 칸은 내 실제 거래에서 첫 매수가 대비 그만큼 빠졌던 경우를 1분봉으로 따라가 본 결과예요.</p><div class="scroll" id="recg"></div></div>
 
+  <h2>실전 블라인드 성적</h2>
+  <div class="card" style="padding:12px" id="pstat"></div>
+
   <h2>설정</h2>
   <div class="card set">
     <label>게임 방식</label>
-    <div class="seg" id="modeseg" role="group" aria-label="게임 방식" style="margin-bottom:12px"><button data-v="review">복기 모드 (내 매수 시점 근처)</button><button data-v="day">하루 전체 (프리장 시작부터)</button></div>
+    <div class="seg" id="modeseg" role="group" aria-label="게임 방식" style="margin-bottom:12px"><button data-v="review">복기 모드 (내 매수 시점 근처)</button><button data-v="day">하루 전체 (프리장 시작부터)</button><button data-v="pool">실전 블라인드 (전 종목 모수)</button></div>
+    <div id="poolset" style="margin:0 0 12px">
+      <label>실전 블라인드 출제 방식</label>
+      <div class="seg" id="pmseg" role="group" aria-label="출제 방식"><button data-v="nat">실전 분포 (그대로)</button><button data-v="stop">손절 드릴 (자동 진입)</button><button data-v="trap">함정 감별 ($1~2·추격 많이)</button></div>
+      <label class="chk"><input type="checkbox" id="prob"> 같은 조건 과거 확률 보여주기 (이번 케이스 결과는 빠진 숫자)</label>
+      <label class="chk"><input type="checkbox" id="noavg"> 물타기 잠금 (평단보다 낮을 때 추가 매수 막기)</label>
+      <label class="chk"><input type="checkbox" id="slow"> −7% 이탈 후 버티면 10배속까지만 (시간이 흐르는 걸 체감)</label>
+      <p class="sub" id="pinfo" style="margin:6px 0 0"></p>
+    </div>
     <div class="sgrid">
       <div><label for="cap">시작 원금 (원)</label><input type="number" id="cap" step="10000" min="10000"></div>
       <div><label for="fx">환율 (원/$)</label><input type="number" id="fx" step="1" min="1"></div>
@@ -199,7 +223,7 @@ li.cyc{background:var(--chip);border-radius:6px;padding:6px 8px!important;font-w
     <ul class="log" id="hist" style="padding:0"></ul>
   </div>
 
-  <p class="foot">단축키: Space 재생·멈춤, B 전액 매수, S 전량 매도. 시각은 모두 한국 시간이에요(서머타임 반영). 1분봉 안의 움직임은 시가 → 저가·고가 → 종가 순서로 그린 것이라 실제 틱과 다를 수 있어요. 이동 VWAP N은 최근 N개 봉의 (고가+저가+종가)÷3 × 거래량 합 ÷ 거래량 합이에요. 당일 VWAP은 새벽 4시(미국 동부)부터 누적해요. 손절은 기준가에 닿으면 그 가격, 갭으로 아래에서 시작하면 그 봉의 시가로 체결돼요.</p>
+  <p class="foot">단축키: Space 재생·멈춤, B 전액 매수, S 전량 매도. 실전 블라인드는 Nice Timing 우선순위 1~5위에 처음 든 순간에 멈춰서 시작하고, 확률은 같은 달 케이스를 뺀 과거 비율이라 이번 판의 답을 담고 있지 않아요. 시각은 모두 한국 시간이에요(서머타임 반영). 1분봉 안의 움직임은 시가 → 저가·고가 → 종가 순서로 그린 것이라 실제 틱과 다를 수 있어요. 이동 VWAP N은 최근 N개 봉의 (고가+저가+종가)÷3 × 거래량 합 ÷ 거래량 합이에요. 당일 VWAP은 새벽 4시(미국 동부)부터 누적해요. 손절은 기준가에 닿으면 그 가격, 갭으로 아래에서 시작하면 그 봉의 시가로 체결돼요.</p>
 </div>
 
 <script>
@@ -217,7 +241,7 @@ function etOff(d){const[y,m,dd]=d.split('-').map(Number);const sun=(mo,n)=>{cons
   const t=Date.UTC(y,m-1,dd),a=Date.UTC(y,2,sun(3,2)),b=Date.UTC(y,10,sun(11,1));return t>=a&&t<b?13:14}
 function kst(d,s,sec){const v=s+etOff(d)*3600,day=Math.floor(v/86400),r=v-day*86400;const dt=new Date(Date.parse(d+'T00:00:00Z')+day*864e5);
   return{date:dt.toISOString().slice(0,10),hm:hm(r),hms:hms(r)}}
-const hideT=()=>cfg.blind&&G&&!G.ended;
+const hideT=()=>cfg.blind&&G&&!G.ended&&!G.pool;
 const el2=s=>{const v=Math.max(0,Math.floor(s-G.startS));return'+'+String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')};
 const tLong=s=>hideT()?'경과 '+el2(s):kst(G.tr.d,s).hms;
 const tShort=s=>{if(!hideT())return kst(G.tr.d,s).hm;const m=Math.round((s-G.startS)/60);return(m>0?'+':m<0?'−':'')+Math.abs(m)+'분'};
@@ -227,7 +251,7 @@ const probe=document.createElement('span');probe.style.display='none';document.b
 const col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
 
 /* ---------- 데이터 ---------- */
-const DEF={cap:1000000,fx:1340,fee:0.13,blind:true,pctm:false,ap:false,tf:5,vw:false,vwa:'pre',mv:true,vma:true,mode:'review',tgt:10};
+const DEF={cap:1000000,fx:1340,fee:0.13,blind:true,pctm:false,ap:false,tf:5,vw:false,vwa:'pre',mv:true,vma:true,mode:'review',tgt:10,pmode:'nat',prob:true,noavg:true,slow:true};
 let cfg=Object.assign({},DEF,store.get('cfg',{}));
 let bal=store.get('bal',null),hist=store.get('hist',[]),played=store.get('played',[]);
 let TR=[],DAYS=[],AVAIL=null,SAMPLE=false;const MC={};
@@ -245,7 +269,7 @@ function makeSample(){
   const buy=f[0][2]*f[0][3],sell=f[1][2]*f[1][3]+f[2][2]*f[2][3];
   return{tr:{id:'SAMPLE',tk:'SAMPLE',d:'2026-11-27',f,net:+(sell-buy-(buy+sell)*.0013).toFixed(2),inv:buy,buy},bars};
 }
-const toBar=a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]||0});
+const toBar=a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]||0,vw:a[6]||null});
 
 function pathPts(b){return b.c>=b.o?[[0,b.o],[.3,b.l],[.75,b.h],[1,b.c]]:[[0,b.o],[.3,b.h],[.75,b.l],[1,b.c]]}
 function partial(b,f){
@@ -262,6 +286,7 @@ let G=null,playing=false,speed=10,lastTs=0,CG=null;
 const cv=$('#cv'),pc=$('#pc');
 
 function newRound(pick){
+  if(cfg.mode==='pool'&&!SAMPLE)return poolRound(pick&&pick.pool);
   const startBal=bal??cfg.cap;bal=startBal;store.set('bal',bal);
   let tr,bars;
   if(SAMPLE){({tr,bars}=makeSample())}
@@ -274,24 +299,64 @@ function newRound(pick){
   startRound(tr,bars,startBal);
 }
 function startRound(tr,bars,startBal){
-  const B=bars.map(toBar).sort((a,b)=>a.t-b.t),b0=tr.f[0][0],lastF=tr.f.at(-1)[0];
+  const pool=tr.pool||null;
+  const B=bars.map(toBar).sort((a,b)=>a.t-b.t),b0=pool?pool.t0:tr.f[0][0],lastF=pool?pool.t0:tr.f.at(-1)[0];
   const day=!!tr.day,back=(5+Math.floor(Math.random()*56))*60;
-  const startS=day?B[0].t:Math.max(B[0].t,Math.floor((b0-back)/60)*60);
-  G={round:hist.length+1,tr,B,day,startS,clock:startS,deadline:day?B.at(-1).t+60:lastF+3600,dataEnd:B.at(-1).t+60,fx:cfg.fx,fee:cfg.fee/100,
-    startEq:startBal/cfg.fx,startBal,cash:startBal/cfg.fx,qty:0,cost:0,fees:0,peakInv:0,mine:[],sl:null,exitS:null,ended:false,series:[],base:priceAt(B,startS),tgt:cfg.tgt||0,locked:null,cycles:[],cyc:null,sel:null,warned:{}};
+  const startS=pool?pool.t0:day?B[0].t:Math.max(B[0].t,Math.floor((b0-back)/60)*60);
+  G={round:hist.length+1,tr,B,day,pool,pm:cfg.pmode,startS,clock:startS,deadline:day||pool?B.at(-1).t+60:lastF+3600,dataEnd:B.at(-1).t+60,fx:cfg.fx,fee:cfg.fee/100,
+    startEq:startBal/cfg.fx,startBal,cash:startBal/cfg.fx,qty:0,cost:0,fees:0,peakInv:0,mine:[],sl:null,exitS:null,ended:false,series:[],base:priceAt(B,startS),tgt:cfg.tgt||0,locked:null,cycles:[],cyc:null,sel:null,warned:{},first:null,avgDown:0,again:!!(pool&&AGAIN)};AGAIN=false;
   G.deadline=Math.min(G.deadline,G.dataEnd);
   $('#result').classList.remove('on');$('#result').textContent='';
-  playing=false;updBtn();setSL(null);fillQty(true);header();render();setTimeout(recTable,50);
+  playing=false;updBtn();setSL(null);fillQty(true);header();caseBox();render();setTimeout(recTable,50);
+  if(pool&&G.pm==='stop')buy(maxBuy(px()),'자동 진입');
   window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------- 실전 블라인드 (전 종목 모수) ---------- */
+let POOL=null,POOLERR=null,AGAIN=false;const PB={};
+const RULE=()=>POOL?POOL.cfg.sl:7,TPR=()=>POOL?POOL.cfg.tp:7;
+const PAT={RUNNER:'러너 (+15% 이상)',WIN_SMALL:'소폭 상승 후 멈춤',FAST_FADE:'급락 (15분 안에 −7%)',SLOW_BLEED:'완만한 하락 (계단식)',CHOP:'횡보 (±7% 미도달)'};
+async function gzJson(url,opt){const r=await fetch(url,opt);if(!r.ok)throw new Error('http'+r.status);const b=new Uint8Array(await r.arrayBuffer());
+  if(b[0]===0x1f&&b[1]===0x8b)return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  return JSON.parse(new TextDecoder().decode(b))}
+async function loadPool(){if(POOL)return POOL;try{POOL=await gzJson('pool/manifest.json.gz',{cache:'no-cache'});POOLERR=null}catch(e){POOLERR=e;throw e}setPanel();return POOL}
+function drawCase(P){
+  const pp=new Set(store.get('pplayed',[]));let pool=P.cases.filter(c=>!pp.has(c.id));if(!pool.length){store.set('pplayed',[]);pool=P.cases}
+  const pick=a=>a[Math.floor(Math.random()*a.length)],split=f=>[pool.filter(f),pool.filter(c=>!f(c))];
+  if(cfg.pmode==='stop'){const[a,b]=split(c=>c.o.fh==='SL');return pick((Math.random()<.7&&a.length)||!b.length?a:b)}
+  if(cfg.pmode==='trap'){const[a,b]=split(c=>c.f.pb==='1-2'||c.f.late);return pick((Math.random()<.5&&a.length)||!b.length?a:b)}
+  return pick(pool)}
+function poolRound(pick){
+  return loadPool().then(P=>{const c=pick||drawCase(P);
+    return(PB[c.m]?Promise.resolve(PB[c.m]):gzJson('pool/bars/'+c.m+'.json.gz').then(j=>PB[c.m]=j)).then(j=>{
+      const startBal=bal??cfg.cap;bal=startBal;store.set('bal',bal);
+      const real=TR.filter(t=>t.tk===c.sym&&t.d===c.td),f=real.flatMap(t=>t.f).sort((a,b)=>a[0]-b[0]);
+      startRound({id:'P:'+c.id,tk:c.sym,d:c.td,f,pool:c,net:null,inv:0,real:real.length},j[c.id],startBal)})})
+  .catch(e=>{const b=$('#case');b.hidden=false;b.textContent=POOLERR?'실전 블라인드 모수(pool 폴더)가 아직 없어요. PC에서 build_replay_pool.py를 돌린 뒤 pool 폴더를 저장소에 올려 주세요.':'케이스 데이터를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';toast('모수 데이터를 불러오지 못했어요.',col('--dn'))})}
+const ruleP=()=>G.qty&&G.cyc?G.cyc.p0*(1-RULE()/100):null;  /* Nice Timing처럼 첫 매수가 기준 고정 손절선 */
+function caseBox(){
+  const b=$('#case');if(!G||!G.pool){b.hidden=true;return}b.hidden=false;b.textContent='';
+  const c=G.pool,f=c.f,br=c.br,el=(t,cl,x)=>{const e=document.createElement(t);if(cl)e.className=cl;if(x!=null)e.textContent=x;return e};
+  const h=el('div','h');h.append(el('b','',`우선순위 ${c.rank}위`),el('span','',`후보 ${c.npri}개 중`),el('span','',`${f.sc}점 · ${c.slot==='early'?'프리장 초반':'프리장 후반'}`));
+  if(G.pm!=='nat'){const t=el('span','tag',G.pm==='stop'?'손절 드릴':'함정 감별');h.append(t)}
+  const ft=el('div','ft');
+  for(const[k,v]of[['전일대비',pct(f.chg,1)],['5분',pct(f.best,1)],['거래량',f.vr+'배'],['5분 거래량',f.spike+'배'],['VWAP',pct(f.vd,1)],['거래대금','$'+(f.dv/1e6).toFixed(1)+'M']])ft.append(el('span','num',k+' '+v));
+  for(const[on,t]of[[f.late,'추격 구간'],[f.pb==='1-2','$1~2 주의'],[f.faded,'고점 대비 '+f.fade+'%'],[f.reclaim,'VWAP 재돌파']])if(on)ft.append(el('span','fl',t));
+  b.append(h,ft);
+  if(cfg.prob&&br&&br.n){const ch=Math.max(0,100-br.tp-br.sl),bar=el('div','pbar');
+    for(const[w,c2]of[[br.tp,col('--up')],[ch,col('--mute')],[br.sl,col('--dn')]]){const i=el('i');i.style.width=w+'%';i.style.background=c2;i.style.opacity=c2===col('--mute')?.35:.85;bar.append(i)}
+    const pr=el('div','pr');pr.append(el('span','up num',`+${TPR()}% 먼저 ${br.tp}%`),el('span','dn num',`−${RULE()}% 먼저 ${br.sl}%`),el('span','num sub',`60분 미도달 ${ch}%`));
+    const n=el('div','sub',`과거 같은 조건 ${br.n}건 (${br.k}, 이번 달 제외) · ±${RULE()}% 기계적 대응 평균 ${pct(br.ev,1)}`);n.style.fontSize='11.5px';
+    b.append(bar,pr,n)}
 }
 const xEnd=()=>G.day?G.dataEnd:G.exitS!==null?Math.min(G.dataEnd,Math.max(G.exitS+3600,G.clock)):G.deadline;
 const endAt=()=>G.day?G.deadline:G.exitS!==null?Math.min(G.dataEnd,G.exitS+3600):G.deadline;
 
 function header(){
-  const hide=cfg.blind&&!G.ended;
-  $('#ttl').textContent=hide?'???':G.tr.tk;
-  const dt=$('#dt');dt.textContent=(hide?'????-XX-XX':kst(G.tr.d,G.tr.f[0][0]).date)+' · '+G.round+'번째 판';
-  {const g=document.createElement('span');g.className='tag';g.textContent=G.day?'하루 전체':'복기 모드';dt.append(g)}
+  const hide=(cfg.blind||G.pool)&&!G.ended;
+  $('#ttl').textContent=hide?(G.pool?'CASE #'+String(G.pool.no).padStart(4,'0'):'???'):G.tr.tk;
+  const dt=$('#dt');dt.textContent=(hide?'????-XX-XX':kst(G.tr.d,G.pool?G.pool.t0:G.tr.f[0][0]).date)+' · '+G.round+'번째 판';
+  {const g=document.createElement('span');g.className='tag';g.textContent=G.pool?'실전 블라인드':G.day?'하루 전체':'복기 모드';dt.append(g)}
   if(SAMPLE){const g=document.createElement('span');g.className='tag';g.textContent='예시 데이터';dt.append(g)}
 }
 const px=()=>priceAt(G.B,G.clock);
@@ -304,8 +369,11 @@ function checkTgt(){if(!G||!G.tgt||G.locked!==null||G.ended)return;const r=(eqUs
   if(r>=G.tgt){G.locked=G.clock;toast(`목표 수익 +${G.tgt}% 달성 · 이번 판 매수 잠금`,col('--up'));if(playing&&cfg.ap){playing=false;updBtn()}}}
 function maxBuy(p){return Math.floor(G.cash/(p*(1+G.fee))+1e-9)}
 function buy(q,why){
-  if(G.ended||G.clock>=G.deadline&&G.exitS===null)return;if(G.locked!==null){toast('목표 수익을 달성해서 이번 판은 매수가 잠겼어요.',col('--mute'));return}const p=px();q=Math.min(Math.floor(q),maxBuy(p));if(q<1){toast('살 수 있는 수량이 없어요.',col('--mute'));return}
-  if(!G.qty)G.cyc={no:G.cycles.length+1,s:G.clock,buy:0,bq:0,fee:0,peak:0,real:0,stop:false};
+  if(G.ended||G.clock>=G.deadline&&G.exitS===null)return;if(G.locked!==null){toast('목표 수익을 달성해서 이번 판은 매수가 잠겼어요.',col('--mute'));return}const p=px();
+  if(G.qty&&p<G.cost/G.qty){if(cfg.noavg){toast('물타기 잠금 · 평단보다 낮을 때는 추가 매수가 막혀 있어요',col('--mute'));return}G.avgDown++}
+  q=Math.min(Math.floor(q),maxBuy(p));if(q<1){toast('살 수 있는 수량이 없어요.',col('--mute'));return}
+  if(!G.first)G.first={k:'B',s:G.clock,p};
+  if(!G.qty)G.cyc={no:G.cycles.length+1,s:G.clock,p0:p,buy:0,bq:0,fee:0,peak:0,real:0,stop:false,br:null,brLow:null};
   const amt=q*p,fee=amt*G.fee;G.cash-=amt+fee;G.fees+=fee;G.qty+=q;G.cost+=amt;G.peakInv=Math.max(G.peakInv,G.cost);G.exitS=null;
   G.cyc.buy+=amt;G.cyc.bq+=q;G.cyc.fee+=fee;G.cyc.peak=Math.max(G.cyc.peak,G.cost);
   const t={s:G.clock,k:'B',q,p,why};G.mine.push(t);announce(t);afterOrder();
@@ -319,9 +387,15 @@ function sell(q,why,atPrice){
   afterOrder();
 }
 function closeCycle(c,p){c.e=G.clock;c.exitP=p;c.avg=c.buy/c.bq;c.pnl=c.real-c.fee;c.pct=c.peak?c.pnl/c.peak*100:0;
-  let lo=Infinity,loT=c.s,lo2=Infinity;for(let t=c.s;t<=c.e;t+=2){const v=priceAt(G.B,t);if(v<lo){lo=v;loT=t}}
+  let lo=Infinity,loT=c.s,lo2=Infinity;const fs=Math.ceil(c.s/60)*60,fe=Math.floor(c.e/60)*60;
+  for(const b of G.B){if(b.t<fs)continue;if(b.t+60>fe)break;if(b.l<lo){lo=b.l;loT=b.t+(b.c>=b.o?18:45)}}
+  for(let t=c.s;t<=c.e;t+=1){if(t>=fs&&t<fe){t=fe-1;continue}const v=priceAt(G.B,t);if(v<lo){lo=v;loT=t}}
   for(const b of G.B){if(b.t<=c.e)continue;if(b.t>c.e+3600)break;if(b.l<lo2)lo2=b.l}
-  c.mae=(Math.min(lo,c.avg)/c.avg-1)*100;c.maeT=loT;c.after=isFinite(lo2)?(lo2/c.avg-1)*100:null;G.cycles.push(c);G.cyc=null;
+  c.mae=(Math.min(lo,c.avg)/c.avg-1)*100;c.maeT=loT;c.after=isFinite(lo2)?(lo2/c.avg-1)*100:null;
+  /* −7% 규칙 비교: 첫 매수가 기준 −7%에 닿았는데도 들고 있었다면, 규칙대로 그때 팔았을 때의 결과 */
+  const R=RULE();c.ruleHit=lo<=c.p0*(1-R/100);c.rule=c.ruleHit?-R-2*G.fee*100:c.pct;c.hold=c.pct-c.rule;
+  c.brMin=c.br!=null?Math.round((c.e-c.br)/60):0;
+  G.cycles.push(c);G.cyc=null;
   toast(`${c.no}번째 매매 종료 ${pct(c.pct)} (${susd(c.pnl)})`,col(c.pnl>=0?'--up':'--dn'))}
 function afterOrder(){if(cfg.ap&&playing){playing=false;updBtn()}fillQty(true);render()}
 function fillQty(force){
@@ -331,7 +405,7 @@ function fillQty(force){
 }
 function setSL(v){G&&(G.sl=v===null||v===''||isNaN(v)?null:Math.min(-0.1,+v));
   for(const b of $('#slseg').children)b.setAttribute('aria-pressed',G&&String(G.sl??'')===b.dataset.v);
-  if(G&&G.sl!==null&&![-4,-8].includes(G.sl))$('#slc').value=G.sl;else $('#slc').value='';
+  if(G&&G.sl!==null&&![-4,-7,-8].includes(G.sl))$('#slc').value=G.sl;else $('#slc').value='';
   slInfo()}
 function slInfo(){$('#slinfo').textContent=G&&G.sl!==null&&G.qty?'손절가 '+showP(G.cost/G.qty*(1+G.sl/100)):G&&G.sl!==null?'매수하면 평단 기준으로 걸려요':''}
 
@@ -343,31 +417,113 @@ function step(to){
     if(G.qty&&G.sl!==null){const stop=G.cost/G.qty*(1+G.sl/100),p=priceAt(G.B,next);
       if(p<=stop){const i=barIdx(G.B,next),b=G.B[i],gap=b&&next-b.t<=1&&b.o<stop;G.clock=next;sell(G.qty,'손절',gap?b.o:stop);continue}}
     G.clock=next;
+    if(G.qty&&G.cyc){const rp=ruleP(),p=priceAt(G.B,next);if(p<=rp){if(G.cyc.br==null){G.cyc.br=next;if(G.pool)toast(`첫 매수가 −${RULE()}% 이탈 · 규칙상 지금 정리할 자리예요`,col('--up'))}G.cyc.brLow=Math.min(G.cyc.brLow??p,p)}}
     if(G.qty&&G.clock>=G.deadline){sell(G.qty,'자동 정산');finish();return}
     if(G.clock%5===0)G.series.push([G.clock,(eqUsd(px())/G.startEq-1)*100]);
   }
   if(G.clock>=endAt())finish();
 }
 function frame(ts){if(!playing||!G||G.ended)return;const dt=lastTs?Math.min((ts-lastTs)/1000,.25):0;lastTs=ts;
-  step(G.clock+dt*speed);fillQty(false);render();if(!G.ended)requestAnimationFrame(frame)}
+  const slowed=cfg.slow&&G.qty&&G.cyc&&G.cyc.br!=null&&px()<=ruleP();
+  step(G.clock+dt*(slowed?Math.min(speed,10):speed));fillQty(false);render();if(!G.ended)requestAnimationFrame(frame)}
 function updBtn(){$('#play').textContent=playing?'❚❚ 멈춤':'▶ 재생';$('#play').disabled=!G||G.ended}
 function toggle(){if(!G||G.ended)return;playing=!playing;lastTs=0;updBtn();if(playing)requestAnimationFrame(frame)}
 
 function finish(){
   if(G.ended)return;
   if(G.qty)sell(G.qty,G.day&&G.clock<G.deadline?'종료 정산':'자동 정산');
-  G.revealTo=G.day?G.dataEnd:G.exitS!==null?Math.min(G.dataEnd,G.exitS+3600):G.deadline;
+  if(G.pool&&!G.first)G.first={k:'P',s:G.clock,p:px()};
+  G.revealTo=G.day||G.pool?G.dataEnd:G.exitS!==null?Math.min(G.dataEnd,G.exitS+3600):G.deadline;
   G.ended=true;playing=false;updBtn();
   const endEq=G.cash,pnl=endEq-G.startEq,pnlK=pnl*G.fx,newBal=G.startBal+pnlK;
   G.res={pnl,pnlK,newBal,retBal:pnl/G.startEq*100,retInv:G.peakInv?pnl/G.peakInv*100:0};
-  bal=newBal;store.set('bal',bal);
-  hist.unshift({tk:G.tr.tk,d:G.tr.d,ret:G.res.retBal,bal:newBal,skip:!G.mine.length});hist=hist.slice(0,50);store.set('hist',hist);
-  if(!SAMPLE){played.push(G.tr.id);store.set('played',played)}
-  header();showResult();render();setPanel();
+  if(G.again){G.res.newBal=G.startBal;bal=G.startBal}else{bal=newBal;store.set('bal',bal);
+  hist.unshift({tk:G.tr.tk,d:G.tr.d,ret:G.res.retBal,bal:newBal,skip:!G.mine.length});hist=hist.slice(0,50);store.set('hist',hist)}
+  if(G.pool){if(!G.again){const pp=store.get('pplayed',[]);pp.push(G.pool.id);store.set('pplayed',pp.slice(-5000));recordPool()}}
+  else if(!SAMPLE){played.push(G.tr.id);store.set('played',played)}
+  header();caseBox();showResult();render();setPanel();
 }
 
 /* ---------- 결과 ---------- */
+/* t초·가격 p 이후 60분 동안 ±7% 중 먼저 닿은 쪽 (같은 봉이면 손절 우선) */
+function evalFrom(s,p){const tp=p*(1+TPR()/100),sl=p*(1-RULE()/100);
+  for(const b of G.B){if(b.t<s)continue;if(b.t>s+3600)break;if(b.l<=sl)return{fh:'SL',m:Math.round((b.t-s)/60)};if(b.h>=tp)return{fh:'TP',m:Math.round((b.t-s)/60)}}
+  return{fh:'CHOP',m:60,c60:(priceAt(G.B,Math.min(s+3600,G.dataEnd-1))/p-1)*100}}
+/* 결정 시점(첫 매수 또는 패스)부터 ±7% 기계적으로 대응했을 때의 결과 */
+const mechAt=(s,p)=>{const e=evalFrom(s,p);return(e.fh==='TP'?TPR():e.fh==='SL'?-RULE():e.c60)-(POOL?POOL.cfg.fee_rt:.26)};
+const ruleRet=()=>G.cycles.reduce((a,x)=>a+x.rule*x.peak,0)/Math.max(1e-9,G.peakInv);
+function recordPool(){
+  const c=G.pool,ent=G.first&&G.first.k==='B',ev=ent?null:evalFrom(G.first.s,G.first.p);
+  const rec={id:c.id,pm:G.pm,ent,mech:+mechAt(G.first.s,G.first.p).toFixed(2),dly:Math.round((G.first.s-c.t0)/60),fh:c.o.fh,pass:ev?ev.fh:null,
+    ret:ent?+G.res.retInv.toFixed(2):null,rule:ent?+ruleRet().toFixed(2):null,
+    br:G.cycles.filter(x=>x.br!=null).length,brMin:G.cycles.reduce((a,x)=>a+x.brMin,0),avgDown:G.avgDown,cyc:G.cycles.length,win:G.cycles.filter(x=>x.pnl>0).length};
+  G.prec=rec;const P=store.get('pstat',[]);P.push(rec);store.set('pstat',P.slice(-1000))}
+function pstatSummary(list){
+  const L=list.filter(x=>x.pm!=='stop'),E=L.filter(x=>x.ent),Pa=L.filter(x=>!x.ent),D=list.filter(x=>x.ent);
+  const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,rate=(a,f)=>a.length?Math.round(a.filter(f).length/a.length*100):null;
+  return{n:list.length,nE:E.length,nP:Pa.length,trap:rate(Pa,x=>x.pass==='SL'),miss:rate(Pa,x=>x.pass==='TP'),
+    selE:avg(E.map(x=>x.mech)),selP:avg(Pa.map(x=>x.mech)),
+    ret:avg(D.map(x=>x.ret)),rule:avg(D.map(x=>x.rule)),br:D.filter(x=>x.br).length,brMin:avg(D.filter(x=>x.br).map(x=>x.brMin)),avgDown:D.reduce((a,x)=>a+x.avgDown,0),
+    win:D.reduce((a,x)=>a+x.win,0),cyc:D.reduce((a,x)=>a+x.cyc,0)}}
+function pstatHTML(){const S=pstatSummary(store.get('pstat',[])),f=(v,d=1)=>v==null?'-':pct(v,d);
+  if(!S.n)return'<p class="sub" style="margin:0">아직 실전 블라인드 기록이 없어요. 설정에서 게임 방식을 ‘실전 블라인드’로 바꾸고 새 판을 시작하세요.</p>';
+  const row=(k,v,c='')=>`<tr><td class="l">${k}</td><td class="${c}">${v}</td></tr>`;
+  let h='<table class="g ptab"><tbody>';
+  h+=row('푼 케이스',`${S.n}판 (진입 ${S.nE} · 패스 ${S.nP}, 손절 드릴 제외 기준)`);
+  h+=row('고르는 실력 · 내가 들어간 자리',`±7% 기계적 평균 ${f(S.selE)}`,cls(S.selE||0));
+  h+=row('고르는 실력 · 내가 패스한 자리',`±7% 기계적 평균 ${f(S.selP)}`,cls(S.selP||0));
+  h+=row('패스 → 이후 −7% 먼저 (트랩 회피)',S.trap==null?'-':S.trap+'%');
+  h+=row('패스 → 이후 +7% 먼저 (놓친 기회)',S.miss==null?'-':S.miss+'%');
+  h+=row('진입 판 평균 수익률 (내 매매)',f(S.ret,2),cls(S.ret||0));
+  h+=row(`같은 진입 + −${RULE()}% 규칙만 지켰다면`,f(S.rule,2),cls(S.rule||0));
+  if(S.ret!=null&&S.rule!=null){const d=S.ret-S.rule;h+=row('버티기·늦은 손절의 판당 비용',(d>0?'+':'')+d.toFixed(2)+'%p',cls(d))}
+  h+=row(`−${RULE()}% 이탈 후 버틴 판`,`${S.br}판`+(S.brMin!=null?` · 평균 ${Math.round(S.brMin)}분 더 들고 있음`:''),S.br?'up':'');
+  h+=row('물타기 (잠금 해제 상태에서)',S.avgDown+'번',S.avgDown?'up':'');
+  h+=row('매매 승률',S.cyc?Math.round(S.win/S.cyc*100)+'% ('+S.win+'/'+S.cyc+')':'-');
+  return h+'</tbody></table><p class="sub" style="margin:8px 0 0">‘고르는 실력’은 내가 결정한 순간(첫 매수 또는 패스)부터 ±7% 기계적으로 대응했을 때의 평균이에요. 지켜보다 무너진 걸 보고 패스해도 그 뒤 흐름으로만 매기니, 미리 본 하락은 점수가 안 돼요. 들어간 자리가 패스한 자리보다 높아야 고르는 눈이 있는 거예요.</p>'}
+function poolResult(){
+  const R=$('#result'),r=G.res,c=G.pool,o=c.o,br=c.br;R.textContent='';
+  const el=(tag,cl,t)=>{const e=document.createElement(tag);if(cl)e.className=cl;if(t!==undefined)e.textContent=t;return e};
+  const ent=G.first&&G.first.k==='B',k=kst(c.td,c.t0);
+  R.append(el('div','sub',`결과 공개 · ${c.sym}${c.name?' ('+c.name+')':''} · 한국시각 ${k.date} ${k.hm} 포착 · 우선순위 ${c.rank}위`));
+  if(ent){const b=el('div','big num '+cls(r.retBal),pct(r.retBal)+'  ');const s=el('span','',swon(r.pnlK)+' ('+susd(r.pnl)+')');s.style.fontSize='18px';b.append(s);R.append(b)}
+  else R.append(el('div','big','패스'));
+  const bl=el('p','bal num',`잔고 ${won(G.startBal)} → `);bl.append(el('b',cls(r.pnlK),won(r.newBal)));R.append(bl);
+  const g=el('div','rgrid'),cell=(a,v,cl)=>{const d=el('div');d.append(el('span','',a),el('b','num '+(cl||''),v));g.append(d)};
+  const fhT={TP:`+${TPR()}% 먼저 (${o.hm}분)`,SL:`−${RULE()}% 먼저 (${o.hm}분)`,CHOP:'60분 안에 미도달'};
+  cell('포착 후 60분',fhT[o.fh],o.fh==='TP'?'up':o.fh==='SL'?'dn':'');
+  cell('이 케이스의 정체',PAT[o.pat]);
+  cell('포착 후 60분 최고 / 최저',`${pct(o.up,1)} / ${pct(o.dn,1)}`);
+  cell('포착가 대비 장 마감',pct(o.cls,1)+` (당일 최저 ${pct(o.dlo,1)})`,cls(o.cls));
+  if(br&&br.n)cell('당시 보여준 확률',`+7% ${br.tp}% · −7% ${br.sl}% (${br.n}건)`);
+  if(ent){const rl=ruleRet();cell('내 결과 (투입금 대비)',pct(r.retInv),cls(r.retInv));cell(`−${RULE()}% 규칙만 지켰다면`,pct(rl),cls(rl))}
+  else{const ev=evalFrom(G.first.s,G.first.p);cell('패스한 뒤 60분',ev.fh==='SL'?`−${RULE()}% 먼저 · 트랩 회피`:ev.fh==='TP'?`+${TPR()}% 먼저 · 놓친 기회`:'큰 움직임 없음',ev.fh==='SL'?'dn':ev.fh==='TP'?'up':'');
+    cell('패스 시점',G.first.s<=c.t0+1?'포착 즉시':`포착 후 ${Math.round((G.first.s-c.t0)/60)}분 관찰 뒤`)}
+  if(G.tgt)cell(`목표 수익 +${G.tgt}%`,G.locked!==null?'달성 · '+tShort(G.locked):'미달성',G.locked!==null?'up':'');
+  R.append(g);
+  if(G.cycles.length){let h='<table class="g"><thead><tr><th>매매</th><th>진입→청산</th><th>수익률</th><th>규칙 −7%</th><th>보유 중 최저</th></tr></thead><tbody>';
+    for(const x of G.cycles)h+=`<tr><td>${x.no}번째${x.stop?' (손절)':''}</td><td>${tShort(x.s)}→${tShort(x.e)}</td><td class="${cls(x.pct)}">${pct(x.pct)}</td><td class="${cls(x.rule)}">${x.ruleHit?pct(x.rule):'같음'}</td><td class="${x.mae<=-RULE()?'up':''}">${pct(x.mae,1)}</td></tr>`;
+    const w=el('div','scroll');w.style.marginTop='14px';w.innerHTML=h+'</tbody></table>';R.append(w)}
+  for(const x of G.cycles){
+    if(x.br!=null&&x.hold<0){const b=el('div','warn');b.append(el('b','',`${x.no}번째 · 손절선을 깨고 ${x.brMin}분 더 버텼어요. `),document.createTextNode(`첫 매수가 −${RULE()}%에서 정리했다면 ${pct(x.rule)}, 실제로는 ${pct(x.pct)}. 버틴 대가가 ${(-x.hold).toFixed(2)}%p예요.`));R.append(b)}
+    else if(x.br!=null&&x.hold>=0){const b=el('div','warn');b.append(el('b','',`${x.no}번째 · 손절선을 깨고 버텼는데 이번엔 덜 잃었어요. `),document.createTextNode(`규칙대로면 ${pct(x.rule)}, 실제 ${pct(x.pct)}. 이번 판만 보면 버틴 게 나았지만, 아래 누적 성적의 ‘버티기 비용’이 이 습관의 진짜 값이에요.`));R.append(b)}
+    else if(x.stop||x.pct<0&&x.mae>-RULE()){const b=el('div','okbox');b.append(el('b','',`${x.no}번째 · 손절선 안에서 끊었어요. `),document.createTextNode(`${pct(x.pct)}로 정리.`+(o.dlo<-RULE()?` 이 종목은 그날 포착가 대비 ${pct(o.dlo,1)}까지 갔어요.`:'')));R.append(b)}}
+  if(G.avgDown){const b=el('div','warn');b.append(el('b','',`물타기 ${G.avgDown}번. `),document.createTextNode('평단보다 낮은 가격에 더 샀어요. 설정에서 물타기 잠금을 켜 두는 걸 권해요.'));R.append(b)}
+  let msg='';
+  if(!ent){const ev=evalFrom(G.first.s,G.first.p);msg=ev.fh==='SL'?'안 산 게 정답이었던 자리예요. ':ev.fh==='TP'?'올라간 자리지만, 같은 조건에서 반대로 간 경우도 많아요. 놓친 한 판보다 고르는 기준이 일정한지가 중요해요. ':'들어갔어도 크게 먹거나 잃을 자리는 아니었어요. '}
+  else msg=o.fh==='SL'?'60분 안에 −7%가 먼저 온 자리였어요. 진입 자체가 아니라 그 뒤 대응이 성적을 갈라요. ':o.fh==='TP'?'+7%가 먼저 온 자리였어요. ':'';
+  if(br&&br.n)msg+=`같은 조건 과거 확률은 +7% ${br.tp}% / −7% ${br.sl}%였어요. 확률은 자리의 질을 말할 뿐, 이번 판의 답은 아니었어요.`;
+  R.append(el('p','say',msg));
+  if(G.tr.real){const a=el('p','sub',`이 날 이 종목을 실제로 거래했어요 (차트의 빈 삼각형 ‘실제’). 실제 체결: `+G.tr.f.map(f=>`${tShort(f[0])} ${f[1]==='B'?'매수':'매도'} ${f[2]}주 @ $${(+f[3]).toFixed(dec(f[3]))}`).join(' · '));a.style.marginTop='10px';R.append(a)}
+  const sm=el('div');sm.style.marginTop='14px';sm.innerHTML='<div class="sub" style="margin-bottom:4px">누적 성적</div>'+pstatHTML();R.append(sm);
+  const bt=el('div','btns'),n=el('button','dark','다음 케이스 ▶'),a=el('button','',G.again?'한 번 더 (연습)':'같은 케이스 다시 (성적·잔고엔 반영 안 함)');
+  n.onclick=()=>newRound();
+  a.onclick=()=>{AGAIN=true;poolRound(G.pool)};
+  bt.append(n,a);R.append(bt);R.classList.add('on');
+  setTimeout(()=>R.scrollIntoView({behavior:'smooth',block:'start'}),50);
+}
 function showResult(){
+  if(G.pool)return poolResult();
   const R=$('#result'),r=G.res,tr=G.tr;R.textContent='';
   const el=(tag,c,t)=>{const e=document.createElement(tag);if(c)e.className=c;if(t!==undefined)e.textContent=t;return e};
   const bought=G.mine.some(t=>t.k==='B');
@@ -453,12 +609,15 @@ function render(){
   $('#pos').textContent=G.qty?`${G.qty}주 / ${showP(G.cost/G.qty)}`:'0주';
   $('#px').textContent=showP(p)+' · '+tLong(G.clock);
   const open=!G.ended;
-  for(const b of $('#brow').querySelectorAll('button'))b.disabled=!open||maxBuy(p)<1||G.locked!==null;
+  const avgLock=cfg.noavg&&G.qty&&p<G.cost/G.qty;
+  for(const b of $('#brow').querySelectorAll('button'))b.disabled=!open||maxBuy(p)<1||G.locked!==null||avgLock;
   const dd=G.qty?(p/(G.cost/G.qty)-1)*100:0,wl=G.qty&&!G.ended?recLine(dd):'';
-  const ti=$('#tginfo');ti.textContent=wl||(!G.tgt?'':G.locked!==null?`매수 잠김: 목표 +${G.tgt}% 달성, 이번 판은 매도만 할 수 있어요`:`목표 수익 +${G.tgt}% (계좌 누적 ${pct(ret)})`);ti.className='sub '+(wl||G.locked!==null?'up':'');
+  let brk='';if(G.qty&&G.cyc&&G.cyc.br!=null&&!G.ended){const rp=ruleP();if(p<=rp)brk=`손절선(첫 매수가 −${RULE()}%) 이탈 ${Math.round((G.clock-G.cyc.br)/60)}분째 미청산 · 손절선보다 ${pct((p/rp-1)*100,1)}`}
+  const ti=$('#tginfo');ti.textContent=brk||(avgLock?'물타기 잠금 중 · 평단 아래에서는 추가 매수 불가':'')||wl||(!G.tgt?'':G.locked!==null?`매수 잠김: 목표 +${G.tgt}% 달성, 이번 판은 매도만 할 수 있어요`:`목표 수익 +${G.tgt}% (계좌 누적 ${pct(ret)})`);ti.className='sub '+(brk||wl||G.locked!==null?'up':'');if(brk){ti.textContent='';const s=document.createElement('span');s.className='brk num';s.textContent=brk;ti.append(s)}
   if(wl&&G.cyc){const L=[...LV].reverse().find(l=>dd<=-l);const k=G.cyc.no+':'+L;if(L>=8&&!G.warned[k]){G.warned[k]=1;toast(`−${L}% 돌파 · 손절 기준을 확인하세요`,col('--up'))}}
   for(const b of $('#srow').querySelectorAll('button'))b.disabled=!open||!G.qty;
-  $('#skip').textContent=G.day?(G.qty?'오늘 매매 종료 (보유분 정산)':'오늘 매매 종료'):G.exitS!==null&&!G.qty?'결과 바로 보기':'관망 → 결과 보기';
+  $('#skip').textContent=G.day?(G.qty?'오늘 매매 종료 (보유분 정산)':'오늘 매매 종료'):G.exitS!==null&&!G.qty?'결과 바로 보기':G.pool?'패스 (안 삼)':'관망 → 결과 보기';
+  for(const id of['#m1','#m5']){$(id).hidden=!G.pool;$(id).disabled=!open}
   $('#skip').disabled=!open||(!G.day&&G.qty>0);
   slInfo();
   const L=$('#log');L.textContent='';
@@ -487,22 +646,22 @@ function drawChart(){
   const narrow=W<520,padR=narrow?58:70,padB=22,volH=H*.16,top=26,pH=H-padB-volH-top-6;
   const show=G.ended?G.revealTo:G.clock,TF=(cfg.tf||5)*60,pre=TF===60?3600:7200;
   let x0=Math.floor(Math.max(G.B[0].t,G.startS-pre)/TF)*TF,x1=Math.max(G.ended?G.revealTo:xEnd(),x0+600);
-  if(!G.ended){const n=Math.max(36,Math.min(120,Math.floor((W-padR-8)/9)));x1=(Math.floor(G.clock/TF)+3)*TF;x0=x1-n*TF}
+  if(!G.ended){const n=Math.max(36,Math.min(120,Math.floor((W-padR-8)/9)));x1=(Math.floor(G.clock/TF)+3)*TF;x0=Math.max(x1-n*TF,Math.floor(Math.max(G.B[0].t,14400)/TF)*TF-2*TF);x1=Math.max(x1,x0+24*TF)}
   const tf=cfg.tf||5,X=s=>4+(s-x0)/(x1-x0)*(W-padR-8),bw=tf*60/(x1-x0)*(W-padR-8);
   const v1=[];for(const b of G.B){if(b.t<14400)continue;if(b.t>show)break;v1.push(partial(b,(show-b.t)/60))}
   const full=agg(v1,tf),i0=full.findIndex(b=>b.t>=x0);if(i0<0)return;
-  const vis=full.slice(i0).filter(b=>b.t<x1),vw=cfg.vw?vwapPts(show).filter(p=>p[0]>=x0):[];
+  const vis=full.slice(i0).filter(b=>b.t<x1),vw=cfg.vw||G.pool?vwapPts(show).filter(p=>p[0]>=x0):[];
   if(!vis.length)return;
   const MV=cfg.mv?MVP.map(([n,c])=>({c,n,p:rollV(full,n).slice(i0,i0+vis.length)})):[];
   const VM=cfg.vma?VMP.map(([n,c])=>({c,n,p:smaV(full,n).slice(i0,i0+vis.length)})):[];
   const lv=[...vw.map(p=>p[1]),...MV.flatMap(m=>m.p.filter(v=>v!=null))];
   let hi=Math.max(...vis.map(b=>b.h),...lv),lo=Math.min(...vis.map(b=>b.l),...lv);
-  if(G.qty){hi=Math.max(hi,G.cost/G.qty);lo=Math.min(lo,G.cost/G.qty*(1+(G.sl??0)/100))}
+  if(G.qty){hi=Math.max(hi,G.cost/G.qty);lo=Math.min(lo,G.cost/G.qty*(1+(G.sl??0)/100));const rp=ruleP();if(rp&&!G.ended)lo=Math.min(lo,rp)}
   const pad=(hi-lo||hi*.01)*.12;hi+=pad;lo-=pad;const Y=p=>top+(hi-p)/(hi-lo)*pH;
   const F=w=>`${w||''} ${narrow?11:12}px "IBM Plex Sans KR",system-ui`;x.font=F();x.textBaseline='middle';
   for(let k=0;k<=4;k++){const p=lo+(hi-lo)*k/4,y=Y(p);x.strokeStyle=line;x.lineWidth=1;x.beginPath();x.moveTo(0,y);x.lineTo(W-padR,y);x.stroke();
     x.fillStyle=mute;x.textAlign='left';x.fillText(cfg.pctm?pct((p/G.base-1)*100,1):p.toFixed(dec(p)),W-padR+5,y)}
-  if(G.startS>x0){const xs=X(G.startS);x.strokeStyle=mute;x.globalAlpha=.5;x.setLineDash([2,4]);x.beginPath();x.moveTo(xs,top);x.lineTo(xs,H-padB);x.stroke();x.setLineDash([]);x.globalAlpha=1;x.fillStyle=mute;x.textAlign='center';x.fillText('시작',xs,H-padB-6)}
+  if(G.startS>x0){const xs=X(G.startS);x.strokeStyle=mute;x.globalAlpha=.5;x.setLineDash([2,4]);x.beginPath();x.moveTo(xs,top);x.lineTo(xs,H-padB);x.stroke();x.setLineDash([]);x.globalAlpha=1;x.fillStyle=mute;x.textAlign='center';x.fillText(G.pool?'포착':'시작',xs,H-padB-6)}
   const vmax=Math.max(...vis.map(b=>b.v),...VM.flatMap(m=>m.p.filter(v=>v!=null)),1),vb=H-padB,cw=Math.max(1,Math.min(bw*.7,14));
   for(const b of vis){const c=b.c>=b.o?up:dn,xx=X(b.t+tf*30);
     x.globalAlpha=.35;x.fillStyle=c;const vh=b.v/vmax*volH;x.fillRect(xx-cw/2,vb-vh,cw,vh);x.globalAlpha=1;
@@ -513,6 +672,7 @@ function drawChart(){
   if(G.qty&&!G.ended){const a=G.cost/G.qty,y=Y(a);x.setLineDash([5,4]);x.strokeStyle=mute;x.beginPath();x.moveTo(0,y);x.lineTo(W-padR,y);x.stroke();
     x.fillStyle=mute;x.textAlign='left';x.fillText('평단 '+(cfg.pctm?pct((a/G.base-1)*100,1):a.toFixed(dec(a))),6,y-9);
     if(G.sl!==null){const sp=a*(1+G.sl/100),ys=Y(sp);x.strokeStyle=up;x.beginPath();x.moveTo(0,ys);x.lineTo(W-padR,ys);x.stroke();x.fillStyle=up;x.fillText('손절 '+G.sl+'%',6,ys+10)}
+    {const rp=ruleP();if(rp){const yr=Y(rp);x.setLineDash([2,3]);x.strokeStyle=up;x.globalAlpha=.8;x.beginPath();x.moveTo(0,yr);x.lineTo(W-padR,yr);x.stroke();x.globalAlpha=1;x.fillStyle=up;x.textAlign='right';x.fillText(`규칙 −${RULE()}% (첫 매수가)`,W-padR-4,yr+10);x.textAlign='left'}}
     x.setLineDash([])}
   const poly=(arr,yf)=>{x.beginPath();let on=false;arr.forEach((v,i)=>{if(v==null)return;const xx=X(vis[i].t+tf*30),yy=yf(v);on?x.lineTo(xx,yy):x.moveTo(xx,yy);on=true});x.stroke()};
   x.lineWidth=1.4;for(const m of VM){x.strokeStyle=m.c;poly(m.p,v=>vb-v/vmax*volH)}
@@ -545,8 +705,8 @@ function smaV(c,n){const out=[];let sm=0;for(let i=0;i<c.length;i++){sm+=c[i].v;
 function agg(v,tf){if(tf===1)return v;const m=new Map();
   for(const b of v){const k=Math.floor(b.t/(tf*60))*tf*60,g=m.get(k);if(!g)m.set(k,{t:k,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v});else{g.h=Math.max(g.h,b.h);g.l=Math.min(g.l,b.l);g.c=b.c;g.v+=b.v}}
   return[...m.values()]}
-function vwapPts(show){const a=cfg.vwa==='reg'?34200:14400;let pv=0,vv=0;const out=[];
-  for(const b of G.B){if(b.t<a)continue;if(b.t>show)break;const p=partial(b,(show-b.t)/60);pv+=(p.h+p.l+p.c)/3*p.v;vv+=p.v;if(vv>0)out.push([Math.min(b.t+60,show),pv/vv])}
+function vwapPts(show){const a=G.pool||cfg.vwa!=='reg'?14400:34200;let pv=0,vv=0;const out=[];
+  for(const b of G.B){if(b.t<a)continue;if(b.t>show)break;const p=partial(b,(show-b.t)/60);pv+=(p===b&&b.vw?b.vw:(p.h+p.l+p.c)/3)*p.v;vv+=p.v;if(vv>0)out.push([Math.min(b.t+60,show),pv/vv])}
   return out}
 function drawPnl(){
   const[x,W,H]=setupCanvas(pc);if(!W||!G)return;
@@ -570,6 +730,9 @@ function announce(t){const b=t.k==='B';toast(`${b?'매수':(t.why||'매도')} ${
 /* ---------- 설정 ---------- */
 function setPanel(){
   $('#cap').value=cfg.cap;$('#fx').value=cfg.fx;$('#fee').value=cfg.fee;$('#tgt').value=cfg.tgt||'';$('#blind').checked=cfg.blind;$('#pctm').checked=cfg.pctm;$('#ap').checked=cfg.ap;$('#vw').checked=cfg.vw;$('#mv').checked=cfg.mv;$('#vma').checked=cfg.vma;segSet('#vwaseg',cfg.vwa);segSet('#tfseg',String(cfg.tf));segSet('#modeseg',cfg.mode);
+  $('#prob').checked=cfg.prob;$('#noavg').checked=cfg.noavg;$('#slow').checked=cfg.slow;segSet('#pmseg',cfg.pmode);
+  $('#pinfo').textContent=POOL?`모수 ${POOL.count.toLocaleString()}건 · ${POOL.range[0]} ~ ${POOL.range[1]} · 푼 케이스 ${store.get('pplayed',[]).length}건 · 데이터 ${POOL.built}`:POOLERR?'모수(pool 폴더)가 아직 저장소에 없어요.':'';
+  $('#pstat').innerHTML=pstatHTML();
   $('#baln').textContent=bal!=null?`현재 잔고 ${won(bal)} (시작 원금 ${won(cfg.cap)})`:`시작 원금 ${won(cfg.cap)}로 시작해요.`;
   const H=$('#hist');H.textContent='';
   hist.slice(0,10).forEach((h,i)=>{const li=document.createElement('li');
@@ -578,18 +741,20 @@ function setPanel(){
     const c=document.createElement('span');c.className='num '+cls(h.ret);c.textContent=h.skip?'관망':pct(h.ret);
     const d=document.createElement('span');d.className='num';d.textContent='→ '+won(h.bal);li.append(a,b,c,d);H.append(li)})
 }
-function readCfg(){cfg={cap:Math.max(10000,+$('#cap').value||DEF.cap),fx:Math.max(1,+$('#fx').value||DEF.fx),fee:Math.max(0,+$('#fee').value||0),tgt:Math.max(0,+$('#tgt').value||0),blind:$('#blind').checked,pctm:$('#pctm').checked,ap:$('#ap').checked,tf:cfg.tf,vw:$('#vw').checked,vwa:cfg.vwa,mode:cfg.mode,mv:$('#mv').checked,vma:$('#vma').checked};store.set('cfg',cfg)}
-for(const id of['blind','pctm','ap','vw','mv','vma'])$('#'+id).addEventListener('change',()=>{readCfg();if(G){header();fillQty(true);render()}});
+function readCfg(){cfg={cap:Math.max(10000,+$('#cap').value||DEF.cap),fx:Math.max(1,+$('#fx').value||DEF.fx),fee:Math.max(0,+$('#fee').value||0),tgt:Math.max(0,+$('#tgt').value||0),blind:$('#blind').checked,pctm:$('#pctm').checked,ap:$('#ap').checked,tf:cfg.tf,vw:$('#vw').checked,vwa:cfg.vwa,mode:cfg.mode,mv:$('#mv').checked,vma:$('#vma').checked,pmode:cfg.pmode,prob:$('#prob').checked,noavg:$('#noavg').checked,slow:$('#slow').checked};store.set('cfg',cfg)}
+for(const id of['blind','pctm','ap','vw','mv','vma','prob','noavg','slow'])$('#'+id).addEventListener('change',()=>{readCfg();if(G){header();caseBox();fillQty(true);render()}});
 for(const id of['cap','fx','fee','tgt'])$('#'+id).addEventListener('change',()=>{readCfg();setPanel()});
 $('#newg').onclick=()=>{readCfg();newRound();setPanel()};
 let armed=false;
 $('#reset').onclick=()=>{if(!armed){armed=true;$('#reset').textContent='한 번 더 누르면 초기화';setTimeout(()=>{armed=false;$('#reset').textContent='초기화'},3000);return}
-  armed=false;$('#reset').textContent='초기화';for(const k of['bal','hist','played','cfg'])store.del(k);cfg=Object.assign({},DEF);bal=null;hist=[];played=[];setPanel();newRound();toast('모두 초기화했어요.',col('--mute'))};
+  armed=false;$('#reset').textContent='초기화';for(const k of['bal','hist','played','cfg','pstat','pplayed'])store.del(k);cfg=Object.assign({},DEF);bal=null;hist=[];played=[];setPanel();newRound();toast('모두 초기화했어요.',col('--mute'))};
 
 /* ---------- 버튼 ---------- */
 function segSet(sel,v){for(const b of $(sel).children)b.setAttribute('aria-pressed',b.dataset.v===v)}
 for(const b of $('#tfseg').children)b.onclick=()=>{cfg.tf=+b.dataset.v;store.set('cfg',cfg);segSet('#tfseg',b.dataset.v);render()};
-for(const b of $('#modeseg').children)b.onclick=()=>{cfg.mode=b.dataset.v;store.set('cfg',cfg);segSet('#modeseg',cfg.mode);toast(cfg.mode==='day'?'다음 판부터 하루 전체 모드예요.':'다음 판부터 복기 모드예요.',col('--mute'))};
+for(const b of $('#modeseg').children)b.onclick=()=>{cfg.mode=b.dataset.v;store.set('cfg',cfg);segSet('#modeseg',cfg.mode);toast(cfg.mode==='day'?'다음 판부터 하루 전체 모드예요.':cfg.mode==='pool'?'다음 판부터 실전 블라인드예요. 새 판 시작을 누르세요.':'다음 판부터 복기 모드예요.',col('--mute'));if(cfg.mode==='pool')loadPool().catch(()=>setPanel())};
+for(const b of $('#pmseg').children)b.onclick=()=>{cfg.pmode=b.dataset.v;store.set('cfg',cfg);segSet('#pmseg',cfg.pmode);toast({nat:'실전 분포: 실제 비율 그대로 출제',stop:'손절 드릴: −7% 먼저 온 케이스 70% · 포착 즉시 자동 진입, 매도만 연습',trap:'함정 감별: $1~2·추격 구간 케이스 50%'}[cfg.pmode],col('--mute'))};
+for(const[id,n]of[['#m1',60],['#m5',300]])$(id).onclick=()=>{if(!G||G.ended)return;playing=false;updBtn();step(G.clock+n);fillQty(true);render()};
 for(const b of $('#vwaseg').children)b.onclick=()=>{cfg.vwa=b.dataset.v;store.set('cfg',cfg);segSet('#vwaseg',b.dataset.v);render()};
 for(const v of[1,10,50,100,300,500,1000]){const b=document.createElement('button');b.textContent=v+'배';b.setAttribute('aria-pressed',v===speed);
   b.onclick=()=>{speed=v;for(const c of $('#spd').children)c.setAttribute('aria-pressed',c===b)};$('#spd').append(b)}
